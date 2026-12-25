@@ -1,0 +1,6 @@
+{
+  "name": "AR Safety",
+  "description": "AI-powered AR vocational safety training simulator for Manufacturing and Mining industries with interactive 3D machines, hazard scenarios, and AI safety coaching.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

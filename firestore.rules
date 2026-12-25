@@ -1,0 +1,314 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (
+          'email' in request.auth.token &&
+          request.auth.token.email == 'naiknjagadish@gmail.com' &&
+          'email_verified' in request.auth.token &&
+          request.auth.token.email_verified == true
+        )
+      );
+    }
+
+    function isSector(val) {
+      return val is string && val in ['MANUFACTURING', 'MINING'];
+    }
+
+    function isDifficulty(val) {
+      return val is string && val in ['BEGINNER', 'INTERMEDIATE', 'ADVANCED'];
+    }
+
+    function isValidTimestamp(val) {
+      return val is timestamp && val <= request.time;
+    }
+
+    function isStringBounded(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isStringListBounded(val, maxItems) {
+      return val is list && val.size() <= maxItems && (val.size() == 0 || val[0] is string);
+    }
+
+    // --- Validation Blueprints ---
+
+    function isValidUserProfile(data) {
+      return isStringBounded(data.userId, 1, 128) &&
+        isStringBounded(data.displayName, 1, 100) &&
+        data.role in ['student', 'admin'] &&
+        isSector(data.preferredSector) &&
+        data.completedModulesCount is int && data.completedModulesCount >= 0 && data.completedModulesCount <= 10000 &&
+        data.bestQuizScore is int && data.bestQuizScore >= 0 && data.bestQuizScore <= 100 &&
+        data.arSessionsCompleted is int && data.arSessionsCompleted >= 0 && data.arSessionsCompleted <= 10000 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidModuleProgress(data) {
+      return isStringBounded(data.userId, 1, 128) &&
+        isStringBounded(data.moduleId, 1, 128) &&
+        isStringBounded(data.moduleTitle, 1, 160) &&
+        isSector(data.sector) &&
+        data.status in ['in_progress', 'completed'] &&
+        data.score is int && data.score >= 0 && data.score <= 100 &&
+        data.inspectionStepsCompleted is int && data.inspectionStepsCompleted >= 0 && data.inspectionStepsCompleted <= 50 &&
+        data.arCompleted is bool &&
+        (!('completedAt' in data) || isValidTimestamp(data.completedAt)) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidQuizAttempt(data) {
+      return isStringBounded(data.userId, 1, 128) &&
+        data.sourceType in ['VIDEO', 'HAZARD', 'SIMULATION'] &&
+        isStringBounded(data.sourceId, 1, 128) &&
+        isStringBounded(data.title, 1, 200) &&
+        isSector(data.sector) &&
+        isDifficulty(data.difficulty) &&
+        data.score is int && data.score >= 0 && data.score <= 100 &&
+        data.totalQuestions is int && data.totalQuestions >= 1 && data.totalQuestions <= 50 &&
+        data.passed is bool &&
+        isStringListBounded(data.selectedPpe, 15) &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidCertificate(data) {
+      return isStringBounded(data.userId, 1, 128) &&
+        isStringBounded(data.moduleId, 1, 128) &&
+        isStringBounded(data.title, 1, 200) &&
+        isSector(data.sector) &&
+        data.score is int && data.score >= 0 && data.score <= 100 &&
+        isStringBounded(data.recipientName, 1, 100) &&
+        isStringBounded(data.certificateCode, 4, 64) &&
+        isValidTimestamp(data.issuedAt);
+    }
+
+    function isValidGeneratedHazard(data) {
+      return isStringBounded(data.userId, 1, 128) &&
+        isSector(data.sector) &&
+        isStringBounded(data.category, 1, 120) &&
+        isStringBounded(data.title, 1, 200) &&
+        isDifficulty(data.difficulty) &&
+        isStringBounded(data.description, 1, 4000) &&
+        isStringListBounded(data.consequences, 15) &&
+        isStringListBounded(data.preventiveMeasures, 15) &&
+        isStringListBounded(data.recommendedPpe, 15) &&
+        isStringBounded(data.exercisePrompt, 1, 2000) &&
+        isStringBounded(data.assessmentQuestion, 1, 1000) &&
+        isStringListBounded(data.assessmentOptions, 6) &&
+        data.correctOptionIndex is int && data.correctOptionIndex >= 0 && data.correctOptionIndex <= 5 &&
+        isStringBounded(data.disclaimer, 1, 800) &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidVideoLesson(data) {
+      return isStringBounded(data.userId, 1, 128) &&
+        isStringBounded(data.title, 1, 200) &&
+        isSector(data.sector) &&
+        isStringBounded(data.hazardCategory, 1, 120) &&
+        (!('localVideoUri' in data) || isStringBounded(data.localVideoUri, 0, 1000)) &&
+        isStringBounded(data.durationLabel, 1, 40) &&
+        isStringBounded(data.scriptText, 1, 8000) &&
+        isStringListBounded(data.storyboardSteps, 20) &&
+        data.completed is bool &&
+        data.progressPercent is int && data.progressPercent >= 0 && data.progressPercent <= 100 &&
+        data.quizPassed is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTrainingModule(data) {
+      return isStringBounded(data.title, 1, 200) &&
+        isSector(data.sector) &&
+        isStringBounded(data.category, 1, 120) &&
+        isDifficulty(data.difficulty) &&
+        isStringBounded(data.description, 1, 3000) &&
+        data.hazardLevel in ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'] &&
+        data.visibility in ['public', 'draft'] &&
+        isStringBounded(data.createdBy, 1, 128) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // --- Collection Rules ---
+
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && request.auth.uid == adminUid;
+      allow list, write: if false;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        incoming().keys().hasAll(['userId', 'displayName', 'role', 'preferredSector', 'completedModulesCount', 'bestQuizScore', 'arSessionsCompleted', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'role', 'preferredSector', 'completedModulesCount', 'bestQuizScore', 'arSessionsCompleted', 'createdAt', 'updatedAt']) &&
+        incoming().userId == request.auth.uid &&
+        incoming().role == 'student' &&
+        isValidUserProfile(incoming());
+
+      allow update: if isValidId(userId) &&
+        isValidUserProfile(incoming()) && (
+          isAdmin() || (
+            isOwner(userId) &&
+            incoming().userId == existing().userId &&
+            incoming().role == existing().role &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'preferredSector', 'completedModulesCount', 'bestQuizScore', 'arSessionsCompleted', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+
+      // Per-user Module Progress
+      match /progress/{moduleId} {
+        allow get: if isValidId(userId) && isValidId(moduleId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
+
+        allow create: if isOwner(userId) &&
+          isValidId(userId) && isValidId(moduleId) &&
+          incoming().keys().hasAll(['userId', 'moduleId', 'moduleTitle', 'sector', 'status', 'score', 'inspectionStepsCompleted', 'arCompleted', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'moduleId', 'moduleTitle', 'sector', 'status', 'score', 'inspectionStepsCompleted', 'arCompleted', 'completedAt', 'updatedAt']) &&
+          incoming().userId == request.auth.uid &&
+          incoming().moduleId == moduleId &&
+          isValidModuleProgress(incoming());
+
+        allow update: if isValidId(userId) && isValidId(moduleId) &&
+          isValidModuleProgress(incoming()) && (
+            isAdmin() || (
+              isOwner(userId) &&
+              incoming().userId == existing().userId &&
+              incoming().moduleId == existing().moduleId &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['moduleTitle', 'sector', 'status', 'score', 'inspectionStepsCompleted', 'arCompleted', 'completedAt', 'updatedAt'])
+            )
+          );
+
+        allow delete: if isValidId(userId) && isValidId(moduleId) && (isOwner(userId) || isAdmin());
+      }
+
+      // Per-user Quiz & Simulation Attempts (immutable once submitted)
+      match /quizAttempts/{attemptId} {
+        allow get: if isValidId(userId) && isValidId(attemptId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
+
+        allow create: if isOwner(userId) &&
+          isValidId(userId) && isValidId(attemptId) &&
+          incoming().keys().hasAll(['userId', 'sourceType', 'sourceId', 'title', 'sector', 'difficulty', 'score', 'totalQuestions', 'passed', 'selectedPpe', 'createdAt']) &&
+          incoming().keys().hasOnly(['userId', 'sourceType', 'sourceId', 'title', 'sector', 'difficulty', 'score', 'totalQuestions', 'passed', 'selectedPpe', 'createdAt']) &&
+          incoming().userId == request.auth.uid &&
+          isValidQuizAttempt(incoming());
+
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(attemptId) && (isOwner(userId) || isAdmin());
+      }
+
+      // Per-user Safety Certificates (immutable once issued)
+      match /certificates/{certificateId} {
+        allow get: if isValidId(userId) && isValidId(certificateId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
+
+        allow create: if isOwner(userId) &&
+          isValidId(userId) && isValidId(certificateId) &&
+          incoming().keys().hasAll(['userId', 'moduleId', 'title', 'sector', 'score', 'recipientName', 'certificateCode', 'issuedAt']) &&
+          incoming().keys().hasOnly(['userId', 'moduleId', 'title', 'sector', 'score', 'recipientName', 'certificateCode', 'issuedAt']) &&
+          incoming().userId == request.auth.uid &&
+          isValidCertificate(incoming());
+
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(certificateId) && (isOwner(userId) || isAdmin());
+      }
+
+      // Per-user AI-generated Hazard Scenarios
+      match /generatedHazards/{scenarioId} {
+        allow get: if isValidId(userId) && isValidId(scenarioId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
+
+        allow create: if isOwner(userId) &&
+          isValidId(userId) && isValidId(scenarioId) &&
+          incoming().keys().hasAll(['userId', 'sector', 'category', 'title', 'difficulty', 'description', 'consequences', 'preventiveMeasures', 'recommendedPpe', 'exercisePrompt', 'assessmentQuestion', 'assessmentOptions', 'correctOptionIndex', 'disclaimer', 'createdAt']) &&
+          incoming().keys().hasOnly(['userId', 'sector', 'category', 'title', 'difficulty', 'description', 'consequences', 'preventiveMeasures', 'recommendedPpe', 'exercisePrompt', 'assessmentQuestion', 'assessmentOptions', 'correctOptionIndex', 'disclaimer', 'createdAt']) &&
+          incoming().userId == request.auth.uid &&
+          isValidGeneratedHazard(incoming());
+
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(scenarioId) && (isOwner(userId) || isAdmin());
+      }
+
+      // Per-user Hazard Video Lessons & AI Scripts/Storyboards
+      match /videoLessons/{lessonId} {
+        allow get: if isValidId(userId) && isValidId(lessonId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
+
+        allow create: if isOwner(userId) &&
+          isValidId(userId) && isValidId(lessonId) &&
+          incoming().keys().hasAll(['userId', 'title', 'sector', 'hazardCategory', 'durationLabel', 'scriptText', 'storyboardSteps', 'completed', 'progressPercent', 'quizPassed', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'title', 'sector', 'hazardCategory', 'localVideoUri', 'durationLabel', 'scriptText', 'storyboardSteps', 'completed', 'progressPercent', 'quizPassed', 'createdAt', 'updatedAt']) &&
+          incoming().userId == request.auth.uid &&
+          isValidVideoLesson(incoming());
+
+        allow update: if isValidId(userId) && isValidId(lessonId) &&
+          isValidVideoLesson(incoming()) && (
+            isAdmin() || (
+              isOwner(userId) &&
+              incoming().userId == existing().userId &&
+              incoming().createdAt == existing().createdAt &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['title', 'hazardCategory', 'localVideoUri', 'durationLabel', 'scriptText', 'storyboardSteps', 'completed', 'progressPercent', 'quizPassed', 'updatedAt'])
+            )
+          );
+
+        allow delete: if isValidId(userId) && isValidId(lessonId) && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    // Shared Training Modules catalog (managed by Admin; public items readable by signed-in trainees)
+    match /trainingModules/{moduleId} {
+      allow get: if isSignedIn() && isValidId(moduleId) && (existing().visibility == 'public' || isAdmin());
+      allow list: if isSignedIn() && (resource.data.visibility == 'public' || isAdmin());
+
+      allow create: if isAdmin() &&
+        isValidId(moduleId) &&
+        incoming().keys().hasAll(['title', 'sector', 'category', 'difficulty', 'description', 'hazardLevel', 'visibility', 'createdBy', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['title', 'sector', 'category', 'difficulty', 'description', 'hazardLevel', 'visibility', 'createdBy', 'createdAt', 'updatedAt']) &&
+        incoming().createdBy == request.auth.uid &&
+        isValidTrainingModule(incoming());
+
+      allow update: if isAdmin() &&
+        isValidId(moduleId) &&
+        isValidTrainingModule(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'sector', 'category', 'difficulty', 'description', 'hazardLevel', 'visibility', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(moduleId);
+    }
+  }
+}

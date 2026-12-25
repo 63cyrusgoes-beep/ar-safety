@@ -1,0 +1,178 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated trainee profile and aggregate industrial safety progress counters.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "displayName": { "type": "string", "description": "Trainee display name." },
+        "role": { "type": "string", "enum": ["student", "admin"], "description": "Account role; clients must create as student." },
+        "preferredSector": { "type": "string", "enum": ["MANUFACTURING", "MINING"], "description": "Active industry sector filter." },
+        "completedModulesCount": { "type": "integer", "description": "Total completed training modules." },
+        "bestQuizScore": { "type": "integer", "description": "Best quiz or simulation percentage score (0-100)." },
+        "arSessionsCompleted": { "type": "integer", "description": "Number of completed AR machine inspections." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "displayName", "role", "preferredSector", "completedModulesCount", "bestQuizScore", "arSessionsCompleted", "createdAt", "updatedAt"]
+    },
+    "ModuleProgress": {
+      "title": "ModuleProgress",
+      "description": "Per-user completion and AR inspection record for a training module.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "moduleId": { "type": "string" },
+        "moduleTitle": { "type": "string" },
+        "sector": { "type": "string", "enum": ["MANUFACTURING", "MINING"] },
+        "status": { "type": "string", "enum": ["in_progress", "completed"] },
+        "score": { "type": "integer" },
+        "inspectionStepsCompleted": { "type": "integer" },
+        "arCompleted": { "type": "boolean" },
+        "completedAt": { "type": "string", "format": "date-time", "description": "Server timestamp when completed." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "moduleId", "moduleTitle", "sector", "status", "score", "inspectionStepsCompleted", "arCompleted", "updatedAt"]
+    },
+    "QuizAttempt": {
+      "title": "QuizAttempt",
+      "description": "Recorded assessment or hazard simulation attempt.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "sourceType": { "type": "string", "enum": ["VIDEO", "HAZARD", "SIMULATION"] },
+        "sourceId": { "type": "string" },
+        "title": { "type": "string" },
+        "sector": { "type": "string", "enum": ["MANUFACTURING", "MINING"] },
+        "difficulty": { "type": "string", "enum": ["BEGINNER", "INTERMEDIATE", "ADVANCED"] },
+        "score": { "type": "integer" },
+        "totalQuestions": { "type": "integer" },
+        "passed": { "type": "boolean" },
+        "selectedPpe": { "type": "array", "description": "Selected PPE identifiers (max 15)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "sourceType", "sourceId", "title", "sector", "difficulty", "score", "totalQuestions", "passed", "selectedPpe", "createdAt"]
+    },
+    "SafetyCertificate": {
+      "title": "SafetyCertificate",
+      "description": "Earned safety training completion certificate.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "moduleId": { "type": "string" },
+        "title": { "type": "string" },
+        "sector": { "type": "string", "enum": ["MANUFACTURING", "MINING"] },
+        "score": { "type": "integer" },
+        "recipientName": { "type": "string" },
+        "certificateCode": { "type": "string" },
+        "issuedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "moduleId", "title", "sector", "score", "recipientName", "certificateCode", "issuedAt"]
+    },
+    "GeneratedHazard": {
+      "title": "GeneratedHazard",
+      "description": "AI-generated industrial hazard scenario or photo inspection analysis.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "sector": { "type": "string", "enum": ["MANUFACTURING", "MINING"] },
+        "category": { "type": "string" },
+        "title": { "type": "string" },
+        "difficulty": { "type": "string", "enum": ["BEGINNER", "INTERMEDIATE", "ADVANCED"] },
+        "description": { "type": "string" },
+        "consequences": { "type": "array" },
+        "preventiveMeasures": { "type": "array" },
+        "recommendedPpe": { "type": "array" },
+        "exercisePrompt": { "type": "string" },
+        "assessmentQuestion": { "type": "string" },
+        "assessmentOptions": { "type": "array" },
+        "correctOptionIndex": { "type": "integer" },
+        "disclaimer": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "sector", "category", "title", "difficulty", "description", "consequences", "preventiveMeasures", "recommendedPpe", "exercisePrompt", "assessmentQuestion", "assessmentOptions", "correctOptionIndex", "disclaimer", "createdAt"]
+    },
+    "VideoLesson": {
+      "title": "VideoLesson",
+      "description": "Local uploaded training video or AI-scripted hazard lesson with storyboard and tracking.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "sector": { "type": "string", "enum": ["MANUFACTURING", "MINING"] },
+        "hazardCategory": { "type": "string" },
+        "localVideoUri": { "type": "string" },
+        "durationLabel": { "type": "string" },
+        "scriptText": { "type": "string" },
+        "storyboardSteps": { "type": "array" },
+        "completed": { "type": "boolean" },
+        "progressPercent": { "type": "integer" },
+        "quizPassed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "title", "sector", "hazardCategory", "durationLabel", "scriptText", "storyboardSteps", "completed", "progressPercent", "quizPassed", "createdAt", "updatedAt"]
+    },
+    "TrainingModule": {
+      "title": "TrainingModule",
+      "description": "Shared curriculum training module published by admins.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "sector": { "type": "string", "enum": ["MANUFACTURING", "MINING"] },
+        "category": { "type": "string" },
+        "difficulty": { "type": "string", "enum": ["BEGINNER", "INTERMEDIATE", "ADVANCED"] },
+        "description": { "type": "string" },
+        "hazardLevel": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH", "CRITICAL"] },
+        "visibility": { "type": "string", "enum": ["public", "draft"] },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["title", "sector", "category", "difficulty", "description", "hazardLevel", "visibility", "createdBy", "createdAt", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted server-managed marker document designating admin UIDs.",
+      "type": "object",
+      "properties": {
+        "grantedAt": { "type": "string", "format": "date-time" }
+      }
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Trainee profile and aggregate progress."
+    },
+    "/users/{userId}/progress/{moduleId}": {
+      "schema": { "$ref": "#/entities/ModuleProgress" },
+      "description": "Module completion and AR inspection records."
+    },
+    "/users/{userId}/quizAttempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/QuizAttempt" },
+      "description": "Quiz and hazard simulation attempts."
+    },
+    "/users/{userId}/certificates/{certificateId}": {
+      "schema": { "$ref": "#/entities/SafetyCertificate" },
+      "description": "Issued completion certificates."
+    },
+    "/users/{userId}/generatedHazards/{scenarioId}": {
+      "schema": { "$ref": "#/entities/GeneratedHazard" },
+      "description": "AI-generated industrial hazard scenarios."
+    },
+    "/users/{userId}/videoLessons/{lessonId}": {
+      "schema": { "$ref": "#/entities/VideoLesson" },
+      "description": "User video lessons, AI scripts, storyboards, and completion."
+    },
+    "/trainingModules/{moduleId}": {
+      "schema": { "$ref": "#/entities/TrainingModule" },
+      "description": "Admin-managed industrial training curriculum modules."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Admin role marker documents (server-managed)."
+    }
+  }
+}
